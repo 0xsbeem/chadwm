@@ -85,11 +85,16 @@ static const Rule rules[] = {
      *	WM_CLASS(STRING) = instance, class
      *	WM_NAME(STRING) = title
      */
-    /* class      instance    title       tags mask     iscentered   isfloating   monitor */
-    { "Gimp",     NULL,       NULL,       0,            0,           1,           -1 },
-    { "Firefox",  NULL,       NULL,       1 << 8,       0,           0,           -1 },
-    { "eww",      NULL,       NULL,       0,            0,           1,           -1 },
+    /* class      instance    title       tags mask     iscentered   isfloating   monitor   scratchkey */
+    { "Gimp",     NULL,       NULL,       0,            0,           1,           -1,       0 },
+    { "Firefox",  NULL,       NULL,       1 << 8,       0,           0,           -1,       0 },
+    { "eww",      NULL,       NULL,       0,            0,           1,           -1,       0 },
+    { "tapedeck", "tapedeck", NULL,       0,            1,           1,           -1,       't' },
 };
+
+/* Named scratchpads: the first string is the key from the rules above,
+ * then the command that starts the window. */
+static const char *tapedeckscratch[] = { "t", "st", "-n", "tapedeck", "-c", "tapedeck", "-g", "140x42", "-e", "tapedeck-scratch", NULL };
 
 /* layout(s) */
 static const float mfact     = 0.50; /* factor of master area size [0.05..0.95] */
@@ -151,6 +156,7 @@ static const Key keys[] = {
 
     { MODKEY,                           XK_c,       spawn,          SHCMD("rofi -show drun") },
     { MODKEY,                           XK_Return,  spawn,            SHCMD("st")},
+    { MODKEY,                           XK_grave,   togglescratch,  {.v = tapedeckscratch } },
 
     // toggle stuff
     { MODKEY,                           XK_b,       togglebar,      {0} },
