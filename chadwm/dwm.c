@@ -188,6 +188,7 @@ struct Client {
   int bw, oldbw;
   unsigned int tags;
   int isfixed, iscentered, isfloating, isurgent, neverfocus, oldstate, isfullscreen;
+  char scratchkey;
  	unsigned int icw, ich; Picture icon;
 	int beingmoved;
   Client *next;
@@ -216,6 +217,7 @@ typedef struct {
   int iscentered;
   int isfloating;
   int monitor;
+  char scratchkey;
 } Rule;
 
 typedef struct Systray Systray;
@@ -330,6 +332,7 @@ static void tagmon(const Arg *arg);
 static void togglebar(const Arg *arg);
 static void togglefloating(const Arg *arg);
 static void togglefullscr(const Arg *arg);
+static void togglescratch(const Arg *arg);
 static void toggletag(const Arg *arg);
 static void toggleview(const Arg *arg);
 static void freeicon(Client *c);
@@ -472,6 +475,7 @@ void applyrules(Client *c) {
   /* rule matching */
   c->iscentered = 0;
   c->isfloating = 0;
+  c->scratchkey = 0;
   c->tags = 0;
   XGetClassHint(dpy, c->win, &ch);
   class = ch.res_class ? ch.res_class : broken;
@@ -484,6 +488,8 @@ void applyrules(Client *c) {
         (!r->instance || strstr(instance, r->instance))) {
       c->iscentered = r->iscentered;
       c->isfloating = r->isfloating;
+      if (r->scratchkey)
+        c->scratchkey = r->scratchkey;
       c->tags |= r->tags;
       for (m = mons; m && m->num != r->monitor; m = m->next)
         ;
@@ -3152,6 +3158,49 @@ void togglefloating(const Arg *arg) {
 void togglefullscr(const Arg *arg) {
   if (selmon->sel)
     setfullscreen(selmon->sel, !selmon->sel->isfullscreen);
+}
+
+/* Show, hide, or start a named scratchpad.
+ * arg->v is a NULL-terminated array: the first string's first character is
+ * the scratchpad key that a rule gives the window, and the rest is the
+ * command that starts it. A hidden scratchpad has no tags, so it keeps its
+ * position and size. Showing it brings it to the selected monitor and tag. */
+void togglescratch(const Arg *arg) {
+  const char **cmd = (const char **)arg->v;
+  const char key = cmd[0][0];
+  Client *c = NULL;
+  Monitor *m;
+  Arg run = {.v = cmd + 1};
+
+  for (m = mons; m && !c; m = m->next)
+    for (c = m->clients; c && c->scratchkey != key; c = c->next)
+      ;
+
+  if (!c) {
+    spawn(&run);
+    return;
+  }
+
+  if (c->mon == selmon && ISVISIBLE(c)) {
+    c->tags = 0;
+    setclienttagprop(c);
+    focus(NULL);
+    arrange(selmon);
+    return;
+  }
+
+  if (c->mon != selmon) {
+    /* Keep the window at the same place relative to its monitor. */
+    c->x += selmon->wx - c->mon->wx;
+    c->y += selmon->wy - c->mon->wy;
+    sendmon(c, selmon);
+  } else {
+    c->tags = selmon->tagset[selmon->seltags];
+    setclienttagprop(c);
+    arrange(selmon);
+  }
+  focus(c);
+  restack(selmon);
 }
 
 void toggletag(const Arg *arg) {
